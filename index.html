@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="vi" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Binance Futures Signal Terminal — Dự Đoán LONG / SHORT</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            bgBase: '#0b0e14',
+            card: '#131823',
+            cardHover: '#19202e',
+            borderSubtle: '#222b3d',
+            bull: '#0ecb81',
+            bear: '#f6465d',
+            warn: '#f0b90b',
+            accent: '#3b82f6',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      background-color: #0b0e14;
+      color: #e6edf3;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b0e14; }
+    ::-webkit-scrollbar-thumb { background: #222b3d; border-radius: 999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #33415c; }
+
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .flash-up { animation: flashUp 0.5s ease-out; }
+    .flash-down { animation: flashDown 0.5s ease-out; }
+    @keyframes flashUp {
+      0% { color: #0ecb81; text-shadow: 0 0 8px rgba(14, 203, 129, 0.5); }
+      100% { color: inherit; text-shadow: none; }
+    }
+    @keyframes flashDown {
+      0% { color: #f6465d; text-shadow: 0 0 8px rgba(246, 70, 93, 0.5); }
+      100% { color: inherit; text-shadow: none; }
+    }
+    .pulse-dot {
+      animation: pulseDot 1.8s infinite;
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Toast / Message Box (thay thế alert) -->
+  <div id="toast" class="fixed top-4 right-4 z-50 hidden transition-all duration-300 bg-card border border-borderSubtle text-sm px-4 py-3 rounded-xl shadow-2xl flex items-center gap-2.5 max-w-sm">
+    <span id="toastIcon"></span>
+    <span id="toastMsg" class="text-slate-200"></span>
+  </div>
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-30 bg-[#0b0e14]/90 backdrop-blur-md border-b border-borderSubtle px-3 sm:px-6 py-3">
+    <div class="max-w-[1600px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <!-- Brand -->
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-bull/20 to-accent/20 border border-bull/40 flex items-center justify-center shrink-0">
+          <svg class="w-5 h-5 text-bull" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M3 17l6-6 4 4 8-8m0 0h-5m5 0v5"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            Binance Signal Terminal
+            <span class="hidden sm:inline-block text-[10px] font-semibold px-1.5 py-0.5 rounded bg-warn/15 text-warn border border-warn/30">FUTURES</span>
+          </h1>
+          <p class="text-[11px] text-slate-400">Phân tích kỹ thuật &amp; Tín hiệu LONG / SHORT thời gian thực</p>
+        </div>
+      </div>
+
+      <!-- Search + Status -->
+      <div class="flex items-center gap-2 sm:gap-3 flex-wrap">
+        <form id="searchForm" class="relative flex items-center">
+          <input
+            id="symbolInput"
+            type="text"
+            placeholder="Tìm coin (VD: PEPEUSDT)"
+            class="bg-card border border-borderSubtle focus:border-accent rounded-xl pl-3 pr-9 py-1.5 text-xs sm:text-sm text-white placeholder-slate-500 outline-none w-44 sm:w-52 uppercase font-mono transition"
+          />
+          <button type="submit" title="Tìm kiếm" class="absolute right-2 text-slate-400 hover:text-white p-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11a6 6 0 11-12 0 6 6 0 0112 0z"/>
+            </svg>
+          </button>
+        </form>
+
+        <div id="connectionBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-card border border-borderSubtle text-[11px] font-mono font-semibold">
+          <span id="connDot" class="w-2 h-2 rounded-full bg-warn pulse-dot"></span>
+          <span id="connText" class="text-slate-300">ĐANG KẾT NỐI...</span>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-[1600px] w-full mx-auto px-3 sm:px-6 py-4 space-y-4">
+
+    <!-- Quick Coin Bar & Timeframe -->
+    <section class="bg-card border border-borderSubtle rounded-2xl p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+      <!-- Coin Pills -->
+      <div id="coinPills" class="flex items-center gap-2 overflow-x-auto pb-1 lg:pb-0">
+        <!-- Rendered by JS -->
+      </div>
+
+      <!-- Timeframe Selector -->
+      <div class="flex items-center gap-1.5 shrink-0">
+        <span class="text-xs text-slate-400 mr-1">Khung nến:</span>
+        <div id="tfButtons" class="flex items-center bg-bgBase border border-borderSubtle rounded-xl p-1 gap-1">
+          <button data-tf="5m" class="tf-btn px-3 py-1 rounded-lg text-xs font-mono font-semibold transition">5m</button>
+          <button data-tf="15m" class="tf-btn px-3 py-1 rounded-lg text-xs font-mono font-semibold transition">15m</button>
+          <button data-tf="1h" class="tf-btn px-3 py-1 rounded-lg text-xs font-mono font-semibold transition">1h</button>
+          <button data-tf="4h" class="tf-btn px-3 py-1 rounded-lg text-xs font-mono font-semibold transition">4h</button>
+        </div>
+        <button id="refreshBtn" title="Làm mới phân tích" class="p-2 rounded-xl bg-bgBase border border-borderSubtle hover:border-slate-500 text-slate-300 hover:text-white transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+          </svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- Primary Grid: Chart (Left) + Signal Card (Right) -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+
+      <!-- Left: Chart Card -->
+      <div class="xl:col-span-8 bg-card border border-borderSubtle rounded-2xl p-3 sm:p-4 flex flex-col">
+        <!-- Active Pair Header -->
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 mb-3 border-b border-borderSubtle">
+          <div class="flex items-center gap-3">
+            <div>
+              <div class="flex items-center gap-2">
+                <h2 id="activeSymbolTitle" class="text-xl sm:text-2xl font-extrabold font-mono text-white">BTCUSDT</h2>
+                <span id="activeTfBadge" class="text-[11px] font-mono px-2 py-0.5 rounded-lg bg-accent/15 text-accent border border-accent/30">15m</span>
+              </div>
+              <div class="flex items-center gap-3 text-xs text-slate-400 mt-0.5">
+                <span>H: <strong id="statHigh" class="text-slate-200 font-mono tabular-nums">--</strong></span>
+                <span>L: <strong id="statLow" class="text-slate-200 font-mono tabular-nums">--</strong></span>
+                <span>ATR(14): <strong id="statAtr" class="text-slate-200 font-mono tabular-nums">--</strong></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="text-right">
+            <div id="livePrice" class="text-2xl sm:text-3xl font-extrabold font-mono tabular-nums text-white">--</div>
+            <div class="flex items-center justify-end gap-2 mt-0.5">
+              <span id="liveChange" class="text-xs font-mono font-semibold px-2 py-0.5 rounded-md bg-bull/15 text-bull">0.00%</span>
+              <span id="lastUpdateText" class="text-[11px] text-slate-500 font-mono">Cập nhật: --</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Legend Overlay -->
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px] font-mono mb-2">
+          <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-sky-400 inline-block"></span><span class="text-slate-300">EMA 9</span></span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-amber-400 inline-block"></span><span class="text-slate-300">EMA 21</span></span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-blue-500 inline-block"></span><span class="text-blue-400">Entry</span></span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-bear inline-block"></span><span class="text-bear">SL</span></span>
+          <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-bull inline-block"></span><span class="text-bull">TP1 / TP2</span></span>
+        </div>
+
+        <!-- Canvas Container -->
+        <div id="chartContainer" class="relative w-full h-[360px] sm:h-[440px] rounded-xl bg-bgBase border border-borderSubtle overflow-hidden">
+          <canvas id="candleChart"></canvas>
+          <!-- Hover Tooltip -->
+          <div id="chartTooltip" class="pointer-events-none hidden absolute top-3 left-3 bg-[#131823]/95 border border-borderSubtle rounded-xl px-3 py-2 text-[11px] font-mono text-slate-200 shadow-xl space-y-0.5"></div>
+        </div>
+
+        <!-- Indicator Mini Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mt-3">
+          <div class="bg-bgBase border border-borderSubtle rounded-xl p-2.5">
+            <div class="text-[11px] text-slate-400">RSI (14)</div>
+            <div id="indRsi" class="text-base font-bold font-mono tabular-nums mt-0.5">--</div>
+            <div id="indRsiTag" class="text-[10px] text-slate-400 mt-0.5">--</div>
+          </div>
+          <div class="bg-bgBase border border-borderSubtle rounded-xl p-2.5">
+            <div class="text-[11px] text-slate-400">EMA (9 / 21)</div>
+            <div id="indEma" class="text-sm font-bold font-mono tabular-nums mt-0.5 truncate">--</div>
+            <div id="indEmaTag" class="text-[10px] text-slate-400 mt-0.5">--</div>
+          </div>
+          <div class="bg-bgBase border border-borderSubtle rounded-xl p-2.5">
+            <div class="text-[11px] text-slate-400">MACD Hist</div>
+            <div id="indMacd" class="text-base font-bold font-mono tabular-nums mt-0.5">--</div>
+            <div id="indMacdTag" class="text-[10px] text-slate-400 mt-0.5">--</div>
+          </div>
+          <div class="bg-bgBase border border-borderSubtle rounded-xl p-2.5">
+            <div class="text-[11px] text-slate-400">Biến động ATR</div>
+            <div id="indAtrPct" class="text-base font-bold font-mono tabular-nums mt-0.5">--</div>
+            <div id="indAtrTag" class="text-[10px] text-slate-400 mt-0.5">Độ rung lắc nến</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Signal Card & Entry Levels -->
+      <div class="xl:col-span-4 flex flex-col gap-4">
+        <!-- Main Signal Card -->
+        <div id="signalCard" class="bg-card border border-borderSubtle rounded-2xl p-4 sm:p-5 flex-1 flex flex-col">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span class="text-xs uppercase tracking-wider text-slate-400 font-semibold">Tín hiệu khuyến nghị</span>
+              <div id="signalLabel" class="text-3xl font-extrabold tracking-tight mt-1 text-warn">CHỜ / TRUNG LẬP</div>
+            </div>
+            <div class="text-right">
+              <span class="text-[11px] text-slate-400">Độ tin cậy</span>
+              <div id="signalConfidence" class="text-2xl font-extrabold font-mono text-white">50%</div>
+            </div>
+          </div>
+
+          <!-- Confidence Bar -->
+          <div class="w-full h-2 bg-bgBase rounded-full overflow-hidden mt-3 border border-borderSubtle">
+            <div id="confidenceBar" class="h-full bg-warn transition-all duration-500" style="width: 50%"></div>
+          </div>
+
+          <!-- Entry / SL / TP Levels -->
+          <div class="grid grid-cols-2 gap-2.5 mt-4">
+            <div class="bg-bgBase border border-blue-500/30 rounded-xl p-3 col-span-2">
+              <div class="flex items-center justify-between text-xs text-blue-400 font-semibold">
+                <span>Điểm vào lệnh (Entry Zone)</span>
+                <span class="font-mono text-[11px] px-1.5 py-0.5 rounded bg-blue-500/15">LIMIT / MARKET</span>
+              </div>
+              <div id="sigEntry" class="text-lg font-extrabold font-mono text-white tabular-nums mt-1">--</div>
+            </div>
+
+            <div class="bg-bgBase border border-bear/35 rounded-xl p-3">
+              <div class="text-xs text-bear font-semibold">Cắt lỗ (SL)</div>
+              <div id="sigSl" class="text-base font-bold font-mono text-bear tabular-nums mt-1">--</div>
+              <div id="sigSlPct" class="text-[11px] font-mono text-slate-400 mt-0.5">--</div>
+            </div>
+
+            <div class="bg-bgBase border border-borderSubtle rounded-xl p-3">
+              <div class="text-xs text-slate-400 font-semibold">Tỷ lệ R:R (TP2)</div>
+              <div id="sigRR" class="text-base font-bold font-mono text-white tabular-nums mt-1">--</div>
+              <div class="text-[11px] text-slate-400 mt-0.5">Risk / Reward</div>
+            </div>
+
+            <div class="bg-bgBase border border-bull/35 rounded-xl p-3">
+              <div class="text-xs text-bull font-semibold">Chốt lời 1 (TP1)</div>
+              <div id="sigTp1" class="text-base font-bold font-mono text-bull tabular-nums mt-1">--</div>
+              <div id="sigTp1Pct" class="text-[11px] font-mono text-slate-400 mt-0.5">--</div>
+            </div>
+
+            <div class="bg-bgBase border border-bull/50 rounded-xl p-3">
+              <div class="text-xs text-bull font-semibold">Chốt lời 2 (TP2)</div>
+              <div id="sigTp2" class="text-base font-bold font-mono text-bull tabular-nums mt-1">--</div>
+              <div id="sigTp2Pct" class="text-[11px] font-mono text-slate-400 mt-0.5">--</div>
+            </div>
+          </div>
+
+          <!-- Reason Analysis -->
+          <div class="mt-4 bg-bgBase border border-borderSubtle rounded-xl p-3 flex-1">
+            <div class="text-xs font-semibold text-slate-300 mb-2 flex items-center gap-1.5">
+              <svg class="w-4 h-4 text-accent" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M12 2a10 10 0 100 20 10 10 0 000-20z"/>
+              </svg>
+              Lý do phân tích kỹ thuật
+            </div>
+            <ul id="signalReasons" class="space-y-1.5 text-xs text-slate-300 leading-relaxed">
+              <!-- Populated by JS -->
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Bottom Grid: Position Calculator + Live Scanner -->
+    <section class="grid grid-cols-1 xl:grid-cols-12 gap-4">
+
+      <!-- Position Calculator -->
+      <div class="xl:col-span-4 bg-card border border-borderSubtle rounded-2xl p-4">
+        <h3 class="text-sm font-bold text-white flex items-center gap-2 mb-3">
+          <svg class="w-4 h-4 text-warn" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/>
+          </svg>
+          Quản lý vốn &amp; Đòn bẩy
+        </h3>
+
+        <div class="grid grid-cols-2 gap-3 text-xs">
+          <label class="block">
+            <span class="text-slate-400">Vốn tài khoản (USDT)</span>
+            <input id="calcBalance" type="number" min="10" step="10" value="1000" class="mt-1 w-full bg-bgBase border border-borderSubtle focus:border-accent rounded-xl px-3 py-2 font-mono text-white outline-none" />
+          </label>
+          <label class="block">
+            <span class="text-slate-400">Rủi ro / lệnh (%)</span>
+            <input id="calcRiskPct" type="number" min="0.1" max="20" step="0.1" value="2" class="mt-1 w-full bg-bgBase border border-borderSubtle focus:border-accent rounded-xl px-3 py-2 font-mono text-white outline-none" />
+          </label>
+        </div>
+
+        <div class="mt-3 text-xs">
+          <div class="flex items-center justify-between text-slate-400 mb-1">
+            <span>Đòn bẩy (Leverage)</span>
+            <strong id="calcLevLabel" class="font-mono text-warn text-sm">10x</strong>
+          </div>
+          <input id="calcLeverage" type="range" min="1" max="50" value="10" class="w-full accent-warn cursor-pointer" />
+          <div class="flex justify-between text-[10px] text-slate-500 font-mono">
+            <span>1x</span><span>10x</span><span>25x</span><span>50x</span>
+          </div>
+        </div>
+
+        <div class="mt-4 grid grid-cols-2 gap-2.5 text-xs">
+          <div class="bg-bgBase border border-borderSubtle rounded-xl p-2.5">
+            <div class="text-slate-400">Khối lượng (Position)</div>
+            <div id="resPosSize" class="text-sm font-bold font-mono text-white mt-0.5 tabular-nums">--</div>
+          </div>
+          <div class="bg-bgBase border border-borderSubtle rounded-xl p-2.5">
+            <div class="text-slate-400">Ký quỹ (Margin)</div>
+            <div id="resMargin" class="text-sm font-bold font-mono text-white mt-0.5 tabular-nums">--</div>
+          </div>
+          <div class="bg-bgBase border border-bear/30 rounded-xl p-2.5">
+            <div class="text-slate-400">Rủi ro tối đa (SL)</div>
+            <div id="resLoss" class="text-sm font-bold font-mono text-bear mt-0.5 tabular-nums">--</div>
+          </div>
+          <div class="bg-bgBase border border-bull/30 rounded-xl p-2.5">
+            <div class="text-slate-400">Lợi nhuận (TP1 / TP2)</div>
+            <div id="resProfit" class="text-sm font-bold font-mono text-bull mt-0.5 tabular-nums">--</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Scanner Table -->
+      <div class="xl:col-span-8 bg-card border border-borderSubtle rounded-2xl p-4 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+          <h3 class="text-sm font-bold text-white flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-bull pulse-dot"></span>
+            Quét tín hiệu toàn thị trường (Live Scanner)
+          </h3>
+          <span class="text-[11px] text-slate-400">Bấm vào một dòng để xem biểu đồ chi tiết</span>
+        </div>
+
+        <div class="overflow-x-auto rounded-xl border border-borderSubtle">
+          <table class="w-full text-left text-xs font-mono">
+            <thead class="bg-bgBase text-slate-400 border-b border-borderSubtle">
+              <tr>
+                <th class="py-2.5 px-3 font-sans font-semibold">Cặp Coin</th>
+                <th class="py-2.5 px-3 text-right font-sans font-semibold">Giá hiện tại</th>
+                <th class="py-2.5 px-3 text-right font-sans font-semibold">24h %</th>
+                <th class="py-2.5 px-3 text-center font-sans font-semibold">RSI(14)</th>
+                <th class="py-2.5 px-3 text-center font-sans font-semibold">Tín hiệu</th>
+                <th class="py-2.5 px-3 text-right font-sans font-semibold">Entry gợi ý</th>
+                <th class="py-2.5 px-3 text-right font-sans font-semibold">Tin cậy</th>
+              </tr>
+            </thead>
+            <tbody id="scannerBody" class="divide-y divide-borderSubtle bg-card">
+              <!-- Populated by JS -->
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Disclaimer Footer -->
+    <footer class="bg-card/60 border border-borderSubtle rounded-2xl px-4 py-3 text-center text-[11px] text-slate-400 leading-relaxed">
+      <strong class="text-warn">Cảnh báo miễn trừ trách nhiệm:</strong>
+      Tất cả tín hiệu LONG/SHORT, điểm vào lệnh (Entry), cắt lỗ (SL) và chốt lời (TP) trên ứng dụng này chỉ mang tính chất tham khảo phân tích kỹ thuật tự động,
+      <strong>không phải lời khuyên đầu tư tài chính</strong>. Giao dịch tiền mã hóa futures có đòn bẩy mang rủi ro cao, vui lòng luôn tự nghiên cứu và quản lý vốn chặt chẽ.
+    </footer>
+  </main>
+
+  <script>
+    // =========================================================================
+    // CẤU HÌNH & TRẠNG THÁI TOÀN CỤC
+    // =========================================================================
+    const DEFAULT_COINS = [
+      { symbol: 'BTCUSDT', basePrice: 96500, vol: 0.0045 },
+      { symbol: 'ETHUSDT', basePrice: 3420, vol: 0.0055 },
+      { symbol: 'SOLUSDT', basePrice: 215.5, vol: 0.0075 },
+      { symbol: 'BNBUSDT', basePrice: 685.2, vol: 0.0048 },
+      { symbol: 'XRPUSDT', basePrice: 2.38, vol: 0.0082 },
+      { symbol: 'DOGEUSDT', basePrice: 0.342, vol: 0.0095 }
+    ];
+
+    const state = {
+      coins: [...DEFAULT_COINS],
+      activeSymbol: 'BTCUSDT',
+      timeframe: '15m',
+      mode: 'CONNECTING', // 'LIVE' | 'SIM'
+      candles: [],        // Mảng nến của activeSymbol
+      marketData: {},     // { [symbol]: { price, change24h, candles, signal } }
+      ws: null,
+      simTimer: null,
+      hoverIndex: -1,
+      lastPrice: null
+    };
+
+    const TF_MS = {
+      '5m': 5 * 60 * 1000,
+      '15m': 15 * 60 * 1000,
+      '1h': 60 * 60 * 1000,
+      '4h': 4 * 60 * 60 * 1000
+    };
+
+    // Định dạng giá thông minh theo độ lớn
+    function fmtPrice(p) {
+      if (p === null || p === undefined || isNaN(p)) return '--';
+      if (p >= 1000) return p.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      if (p >= 10) return p.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 3 });
+      if (p >= 1) return p.toLocaleString('en-US', { minimumFractionDigits: 3, maximumFractionDigits: 4 });
+      return p.toLocaleString('en-US', { minimumFractionDigits: 5, maximumFractionDigits: 6 });
+    }
+
+    function showToast(msg, type = 'info') {
+      const el = document.getElementById('toast');
+      const icon = document.getElementById('toastIcon');
+      const text = document.getElementById('toastMsg');
+      text.textContent = msg;
+      icon.innerHTML = type === 'error'
+        ? '<span class="w-2.5 h-2.5 rounded-full bg-bear inline-block"></span>'
+        : type === 'success'
+        ? '<span class="w-2.5 h-2.5 rounded-full bg-bull inline-block"></span>'
+        : '<span class="w-2.5 h-2.5 rounded-full bg-warn inline-block"></span>';
+      el.classList.remove('hidden');
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.add('hidden'), 3200);
+    }
+
+    // =========================================================================
+    // CÁC HÀM TÍNH CHỈ BÁO KỸ THUẬT (EMA, RSI, MACD, ATR)
+    // =========================================================================
+    function calcEMA(values, period) {
+      const res = new Array(values.length).fill(null);
+      if (values.length < period) return res;
+      const k = 2 / (period + 1);
+      let sum = 0;
+      for (let i = 0; i < period; i++) sum += values[i];
+      res[period - 1] = sum / period;
+      for (let i = period; i < values.length; i++) {
+        res[i] = values[i] * k + res[i - 1] * (1 - k);
+      }
+      return res;
+    }
+
+    function calcRSI(closes, period = 14) {
+      if (closes.length <= period) return 50;
+      let gains = 0, losses = 0;
+      for (let i = 1; i <= period; i++) {
+        const diff = closes[i] - closes[i - 1];
+        if (diff >= 0) gains += diff;
+        else losses -= diff;
+      }
+      let avgGain = gains / period;
+      let avgLoss = losses / period;
+      for (let i = period + 1; i < closes.length; i++) {
+        const diff = closes[i] - closes[i - 1];
+        avgGain = (avgGain * (period - 1) + (diff > 0 ? diff : 0)) / period;
+        avgLoss = (avgLoss * (period - 1) + (diff < 0 ? -diff : 0)) / period;
+      }
+      if (avgLoss === 0) return 100;
+      const rs = avgGain / avgLoss;
+      return 100 - 100 / (1 + rs);
+    }
+
+    function calcMACD(closes) {
+      const ema12 = calcEMA(closes, 12);
+      const ema26 = calcEMA(closes, 26);
+      const macdLine = [];
+      for (let i = 0; i < closes.length; i++) {
+        if (ema12[i] !== null && ema26[i] !== null) macdLine.push(ema12[i] - ema26[i]);
+      }
+      if (macdLine.length < 9) return { macd: 0, signal: 0, hist: 0 };
+      const sigLine = calcEMA(macdLine, 9);
+      const last = macdLine.length - 1;
+      const macd = macdLine[last];
+      const signal = sigLine[last] ?? 0;
+      return { macd, signal, hist: macd - signal };
+    }
+
+    function calcATR(candles, period = 14) {
+      if (candles.length < period + 1) return candles[candles.length - 1]?.close * 0.01 || 1;
+      const trs = [];
+      for (let i = 1; i < candles.length; i++) {
+        const c = candles[i], p = candles[i - 1];
+        trs.push(Math.max(c.high - c.low, Math.abs(c.high - p.close), Math.abs(c.low - p.close)));
+      }
+      let atr = trs.slice(0, period).reduce((a, b) => a + b, 0) / period;
+      for (let i = period; i < trs.length; i++) {
+        atr = (atr * (period - 1) + trs[i]) / period;
+      }
+      return atr;
+    }
+
+    // =========================================================================
+    // SIGNAL ENGINE: TẠO TÍN HIỆU LONG / SHORT + ENTRY / SL / TP1 / TP2
+    // =========================================================================
+    function analyzeCandles(candles) {
+      if (!candles || candles.length < 30) {
+        return { type: 'NEUTRAL', confidence: 50, entry: 0, entryLow: 0, entryHigh: 0, sl: 0, tp1: 0, tp2: 0, rr: 1.5, rsi: 50, ema9: 0, ema21: 0, macd: { hist: 0 }, atr: 0, reasons: ['Đang thu thập đủ dữ liệu nến...'], ema9Arr: [], ema21Arr: [] };
+      }
+      const closes = candles.map(c => c.close);
+      const lastPrice = closes[closes.length - 1];
+      const ema9Arr = calcEMA(closes, 9);
+      const ema21Arr = calcEMA(closes, 21);
+      const ema9 = ema9Arr[ema9Arr.length - 1];
+      const ema21 = ema21Arr[ema21Arr.length - 1];
+      const prevEma9 = ema9Arr[ema9Arr.length - 2];
+      const prevEma21 = ema21Arr[ema21Arr.length - 2];
+      const rsi = calcRSI(closes, 14);
+      const macd = calcMACD(closes);
+      const atr = calcATR(candles, 14);
+
+      let score = 0; // Dương = Long, Âm = Short
+      const reasons = [];
+
+      // 1. EMA Cross & Trend
+      if (ema9 > ema21) {
+        score += 26;
+        if (prevEma9 <= prevEma21) {
+          score += 14;
+          reasons.push('EMA 9 vừa cắt lên EMA 21 (Tín hiệu đảo chiều tăng).');
+        } else {
+          reasons.push('EMA 9 nằm trên EMA 21, xác nhận cấu trúc xu hướng tăng ngắn hạn.');
+        }
+      } else {
+        score -= 26;
+        if (prevEma9 >= prevEma21) {
+          score -= 14;
+          reasons.push('EMA 9 vừa cắt xuống EMA 21 (Tín hiệu suy yếu/giảm).');
+        } else {
+          reasons.push('EMA 9 nằm dưới EMA 21, phe bán đang kiểm soát xu hướng.');
+        }
+      }
+
+      // 2. RSI Momentum
+      if (rsi < 35) {
+        score += 22;
+        reasons.push(`RSI(14) ở mức ${rsi.toFixed(1)} (vùng quá bán) — tiềm năng bật hồi tăng.`);
+      } else if (rsi > 65) {
+        score -= 22;
+        reasons.push(`RSI(14) ở mức ${rsi.toFixed(1)} (vùng quá mua) — áp lực điều chỉnh giảm.`);
+      } else if (rsi >= 50) {
+        score += 8;
+        reasons.push(`RSI(14) = ${rsi.toFixed(1)} (>50), động lượng nghiêng nhẹ về phe mua.`);
+      } else {
+        score -= 8;
+        reasons.push(`RSI(14) = ${rsi.toFixed(1)} (<50), động lượng nghiêng nhẹ về phe bán.`);
+      }
+
+      // 3. MACD Histogram
+      if (macd.hist > 0) {
+        score += 18;
+        reasons.push('MACD Histogram dương, lực mua đang mở rộng.');
+      } else {
+        score -= 18;
+        reasons.push('MACD Histogram âm, lực bán đang chiếm ưu thế.');
+      }
+
+      // Xác định vùng hỗ trợ / kháng cự gần nhất
+      const recent = candles.slice(-20);
+      const support = Math.min(...recent.map(c => c.low));
+      const resistance = Math.max(...recent.map(c => c.high));
+
+      let type = 'NEUTRAL';
+      if (score >= 18) type = 'LONG';
+      else if (score <= -18) type = 'SHORT';
+
+      const confidence = Math.min(94, Math.max(42, Math.round(45 + Math.abs(score) * 0.72)));
+
+      const entry = lastPrice;
+      const entryLow = entry - atr * 0.2;
+      const entryHigh = entry + atr * 0.2;
+      let sl, tp1, tp2;
+
+      if (type === 'LONG' || type === 'NEUTRAL') {
+        sl = Math.min(entry - atr * 1.4, Math.max(support - atr * 0.2, entry - atr * 2.2));
+        const risk = Math.max(entry - sl, atr * 0.8);
+        tp1 = entry + risk * 1.5;
+        tp2 = entry + risk * 2.6;
+      } else {
+        sl = Math.max(entry + atr * 1.4, Math.min(resistance + atr * 0.2, entry + atr * 2.2));
+        const risk = Math.max(sl - entry, atr * 0.8);
+        tp1 = entry - risk * 1.5;
+        tp2 = entry - risk * 2.6;
+      }
+
+      const rr = Math.abs((tp2 - entry) / (entry - sl || 1));
+
+      return {
+        type,
+        confidence,
+        entry,
+        entryLow,
+        entryHigh,
+        sl,
+        tp1,
+        tp2,
+        rr,
+        rsi,
+        ema9,
+        ema21,
+        macd,
+        atr,
+        reasons,
+        ema9Arr,
+        ema21Arr
+      };
+    }
+
+    // =========================================================================
+    // SINH DỮ LIỆU MÔ PHỎNG THỰC TẾ (FALLBACK KHI CORS/OFFLINE)
+    // =========================================================================
+    function generateSimulatedCandles(symbol, tf, count = 80) {
+      const cfg = state.coins.find(c => c.symbol === symbol) || { basePrice: 100, vol: 0.006 };
+      const tfFactor = tf === '5m' ? 0.65 : tf === '15m' ? 1 : tf === '1h' ? 1.8 : 3.2;
+      const stepMs = TF_MS[tf] || TF_MS['15m'];
+      const now = Date.now();
+      let price = cfg.basePrice * (0.97 + Math.random() * 0.06);
+      const candles = [];
+      let trend = (Math.random() - 0.5) * 0.0025;
+
+      for (let i = count; i > 0; i--) {
+        if (i % 14 === 0) trend = (Math.random() - 0.5) * 0.003 * tfFactor;
+        const open = price;
+        const delta = (Math.random() - 0.5) * 2 * cfg.vol * tfFactor + trend;
+        const close = Math.max(open * 0.5, open * (1 + delta));
+        const high = Math.max(open, close) * (1 + Math.random() * cfg.vol * 0.6 * tfFactor);
+        const low = Math.min(open, close) * (1 - Math.random() * cfg.vol * 0.6 * tfFactor);
+        const volume = 100 + Math.random() * 900;
+        candles.push({
+          time: now - i * stepMs,
+          open, high, low, close, volume
+        });
+        price = close;
+      }
+      return candles;
+    }
+
+    function setConnectionStatus(mode) {
+      state.mode = mode;
+      const dot = document.getElementById('connDot');
+      const txt = document.getElementById('connText');
+      if (mode === 'LIVE') {
+        dot.className = 'w-2 h-2 rounded-full bg-bull pulse-dot';
+        txt.textContent = 'LIVE BINANCE WS';
+        txt.className = 'text-bull';
+      } else {
+        dot.className = 'w-2 h-2 rounded-full bg-warn pulse-dot';
+        txt.textContent = 'SIMULATION MODE';
+        txt.className = 'text-warn';
+      }
+    }
+
+    // =========================================================================
+    // KẾT NỐI BINANCE PUBLIC API & WEBSOCKET (CÓ FALLBACK TỰ ĐỘNG)
+    // =========================================================================
+    async function loadSymbolData(symbol, tf) {
+      try {
+        const url = `https://api.binance.com/api/v3/klines?symbol=${symbol}&interval=${tf}&limit=80`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        const raw = await res.json();
+        const candles = raw.map(k => ({
+          time: k[0],
+          open: parseFloat(k[1]),
+          high: parseFloat(k[2]),
+          low: parseFloat(k[3]),
+          close: parseFloat(k[4]),
+          volume: parseFloat(k[5])
+        }));
+        const tickerRes = await fetch(`https://api.binance.com/api/v3/ticker/24hr?symbol=${symbol}`);
+        let change24h = 0;
+        if (tickerRes.ok) {
+          const t = await tickerRes.json();
+          change24h = parseFloat(t.priceChangePercent) || 0;
+        }
+        state.marketData[symbol] = {
+          price: candles[candles.length - 1].close,
+          change24h,
+          candles,
+          signal: analyzeCandles(candles)
+        };
+        setConnectionStatus('LIVE');
+        return true;
+      } catch (err) {
+        // Fallback sang dữ liệu mô phỏng
+        const candles = generateSimulatedCandles(symbol, tf, 80);
+        const openDay = candles[0].open;
+        const last = candles[candles.length - 1].close;
+        state.marketData[symbol] = {
+          price: last,
+          change24h: ((last - openDay) / openDay) * 100,
+          candles,
+          signal: analyzeCandles(candles)
+        };
+        setConnectionStatus('SIM');
+        return false;
+      }
+    }
+
+    function connectWebSocket(symbol, tf) {
+      if (state.ws) {
+        try { state.ws.close(); } catch (e) {}
+        state.ws = null;
+      }
+      if (state.mode !== 'LIVE') {
+        startSimulationLoop();
+        return;
+      }
+      try {
+        const ws = new WebSocket(`wss://stream.binance.com:9443/ws/${symbol.toLowerCase()}@kline_${tf}`);
+        ws.onmessage = (event) => {
+          const msg = JSON.parse(event.data);
+          if (!msg.k) return;
+          const k = msg.k;
+          const newCandle = {
+            time: k.t,
+            open: parseFloat(k.o),
+            high: parseFloat(k.h),
+            low: parseFloat(k.l),
+            close: parseFloat(k.c),
+            volume: parseFloat(k.v)
+          };
+          const md = state.marketData[symbol];
+          if (!md) return;
+          const last = md.candles[md.candles.length - 1];
+          if (last && last.time === newCandle.time) {
+            md.candles[md.candles.length - 1] = newCandle;
+          } else {
+            md.candles.push(newCandle);
+            if (md.candles.length > 100) md.candles.shift();
+          }
+          md.price = newCandle.close;
+          md.signal = analyzeCandles(md.candles);
+          if (symbol === state.activeSymbol) {
+            renderActiveView();
+          }
+          renderScanner();
+        };
+        ws.onerror = () => {
+          setConnectionStatus('SIM');
+          startSimulationLoop();
+        };
+        state.ws = ws;
+      } catch (e) {
+        setConnectionStatus('SIM');
+        startSimulationLoop();
+      }
+    }
+
+    function startSimulationLoop() {
+      if (state.simTimer) clearInterval(state.simTimer);
+      state.simTimer = setInterval(() => {
+        state.coins.forEach(c => {
+          const md = state.marketData[c.symbol];
+          if (!md || !md.candles.length) return;
+          const last = md.candles[md.candles.length - 1];
+          const jitter = (Math.random() - 0.5) * 2 * (c.vol * 0.22);
+          const nextClose = Math.max(last.open * 0.5, last.close * (1 + jitter));
+          last.close = nextClose;
+          if (nextClose > last.high) last.high = nextClose;
+          if (nextClose < last.low) last.low = nextClose;
+          md.price = nextClose;
+          md.change24h += jitter * 100 * 0.15;
+          md.signal = analyzeCandles(md.candles);
+        });
+        renderActiveView();
+        renderScanner();
+      }, 1500);
+    }
+
+    // =========================================================================
+    // VẼ BIỂU ĐỒ NẾN NHẬT (HTML5 CANVAS) + EMA + ENTRY / SL / TP
+    // =========================================================================
+    function drawChart() {
+      const container = document.getElementById('chartContainer');
+      const canvas = document.getElementById('candleChart');
+      if (!container || !canvas) return;
+
+      const dpr = window.devicePixelRatio || 1;
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      const md = state.marketData[state.activeSymbol];
+      if (!md || !md.candles || !md.candles.length) return;
+      const candles = md.candles.slice(-55);
+      const sig = md.signal;
+      const ema9 = sig.ema9Arr.slice(-55);
+      const ema21 = sig.ema21Arr.slice(-55);
+
+      const pad = { top: 20, right: 86, bottom: 26, left: 10 };
+      const plotW = w - pad.left - pad.right;
+      const plotH = h - pad.top - pad.bottom;
+
+      // Tìm min/max bao gồm cả nến & đường Entry/SL/TP
+      let minP = Math.min(...candles.map(c => c.low));
+      let maxP = Math.max(...candles.map(c => c.high));
+      if (sig.sl) minP = Math.min(minP, sig.sl);
+      if (sig.sl) maxP = Math.max(maxP, sig.sl);
+      if (sig.tp1) { minP = Math.min(minP, sig.tp1); maxP = Math.max(maxP, sig.tp1); }
+      const margin = (maxP - minP) * 0.08 || 1;
+      minP -= margin;
+      maxP += margin;
+
+      const yOf = (p) => pad.top + ((maxP - p) / (maxP - minP)) * plotH;
+      const stepX = plotW / candles.length;
+      const xOf = (i) => pad.left + i * stepX + stepX / 2;
+
+      // Background
+      ctx.fillStyle = '#0b0e14';
+      ctx.fillRect(0, 0, w, h);
+
+      // Grid lines
+      ctx.strokeStyle = '#1b2333';
+      ctx.lineWidth = 1;
+      ctx.font = '11px "JetBrains Mono", monospace';
+      ctx.fillStyle = '#64748b';
+      ctx.textAlign = 'left';
+      for (let i = 0; i <= 5; i++) {
+        const val = minP + ((maxP - minP) / 5) * i;
+        const y = yOf(val);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(w - pad.right, y);
+        ctx.stroke();
+        ctx.fillText(fmtPrice(val), w - pad.right + 6, y + 4);
+      }
+
+      // Draw Candles
+      const bodyW = Math.max(3, stepX * 0.62);
+      candles.forEach((c, i) => {
+        const x = xOf(i);
+        const isUp = c.close >= c.open;
+        const color = isUp ? '#0ecb81' : '#f6465d';
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 1.2;
+
+        // Wick
+        ctx.beginPath();
+        ctx.moveTo(x, yOf(c.high));
+        ctx.lineTo(x, yOf(c.low));
+        ctx.stroke();
+
+        // Body
+        const yOpen = yOf(c.open);
+        const yClose = yOf(c.close);
+        const top = Math.min(yOpen, yClose);
+        const bh = Math.max(1.5, Math.abs(yClose - yOpen));
+        ctx.fillRect(x - bodyW / 2, top, bodyW, bh);
+      });
+
+      // Helper draw EMA line
+      const drawLine = (arr, color) => {
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        let started = false;
+        arr.forEach((v, i) => {
+          if (v === null || v === undefined) return;
+          const x = xOf(i), y = yOf(v);
+          if (!started) { ctx.moveTo(x, y); started = true; }
+          else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      };
+      drawLine(ema9, '#38bdf8');
+      drawLine(ema21, '#fbbf24');
+
+      // Draw Signal Horizontal Levels (Entry / SL / TP1 / TP2)
+      const drawLevel = (price, label, color, dashed = true) => {
+        if (!price || price < minP || price > maxP) return;
+        const y = yOf(price);
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.2;
+        if (dashed) ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, y);
+        ctx.lineTo(w - pad.right, y);
+        ctx.stroke();
+        ctx.restore();
+
+        // Tag pill on right axis
+        ctx.fillStyle = color;
+        ctx.fillRect(w - pad.right + 2, y - 9, pad.right - 4, 18);
+        ctx.fillStyle = '#0b0e14';
+        ctx.font = 'bold 10px "JetBrains Mono", monospace';
+        ctx.fillText(label, w - pad.right + 6, y + 3.5);
+      };
+
+      drawLevel(sig.entry, 'ENT ' + fmtPrice(sig.entry).slice(0, 6), '#3b82f6', false);
+      drawLevel(sig.sl, 'SL ' + fmtPrice(sig.sl).slice(0, 6), '#f6465d', true);
+      drawLevel(sig.tp1, 'TP1 ' + fmtPrice(sig.tp1).slice(0, 6), '#0ecb81', true);
+
+      // Hover crosshair
+      if (state.hoverIndex >= 0 && state.hoverIndex < candles.length) {
+        const hx = xOf(state.hoverIndex);
+        ctx.save();
+        ctx.strokeStyle = 'rgba(148,163,184,0.4)';
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(hx, pad.top);
+        ctx.lineTo(hx, h - pad.bottom);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // =========================================================================
+    // RENDER GIAO DIỆN
+    // =========================================================================
+    function renderCoinPills() {
+      const container = document.getElementById('coinPills');
+      container.innerHTML = '';
+      state.coins.forEach(c => {
+        const active = c.symbol === state.activeSymbol;
+        const btn = document.createElement('button');
+        btn.className = `px-3 py-1.5 rounded-xl text-xs font-mono font-bold shrink-0 transition border ${
+          active
+            ? 'bg-accent/20 text-white border-accent'
+            : 'bg-bgBase text-slate-300 border-borderSubtle hover:border-slate-500'
+        }`;
+        btn.textContent = c.symbol.replace('USDT', '/USDT');
+        btn.onclick = () => selectSymbol(c.symbol);
+        container.appendChild(btn);
+      });
+    }
+
+    function renderTfButtons() {
+      document.querySelectorAll('.tf-btn').forEach(btn => {
+        const active = btn.dataset.tf === state.timeframe;
+        btn.className = `tf-btn px-3 py-1 rounded-lg text-xs font-mono font-semibold transition ${
+          active ? 'bg-accent text-white' : 'text-slate-400 hover:text-white'
+        }`;
+      });
+    }
+
+    function renderActiveView() {
+      const md = state.marketData[state.activeSymbol];
+      if (!md) return;
+      const sig = md.signal;
+      const lastPrice = md.price;
+
+      document.getElementById('activeSymbolTitle').textContent = state.activeSymbol;
+      document.getElementById('activeTfBadge').textContent = state.timeframe;
+
+      const priceEl = document.getElementById('livePrice');
+      priceEl.textContent = fmtPrice(lastPrice);
+      if (state.lastPrice !== null && lastPrice !== state.lastPrice) {
+        priceEl.classList.remove('flash-up', 'flash-down');
+        void priceEl.offsetWidth;
+        priceEl.classList.add(lastPrice > state.lastPrice ? 'flash-up' : 'flash-down');
+      }
+      state.lastPrice = lastPrice;
+
+      const chEl = document.getElementById('liveChange');
+      const isPos = md.change24h >= 0;
+      chEl.textContent = `${isPos ? '+' : ''}${md.change24h.toFixed(2)}%`;
+      chEl.className = `text-xs font-mono font-semibold px-2 py-0.5 rounded-md ${
+        isPos ? 'bg-bull/15 text-bull' : 'bg-bear/15 text-bear'
+      }`;
+
+      const highs = md.candles.slice(-24).map(c => c.high);
+      const lows = md.candles.slice(-24).map(c => c.low);
+      document.getElementById('statHigh').textContent = fmtPrice(Math.max(...highs));
+      document.getElementById('statLow').textContent = fmtPrice(Math.min(...lows));
+      document.getElementById('statAtr').textContent = fmtPrice(sig.atr);
+      document.getElementById('lastUpdateText').textContent = 'Cập nhật: ' + new Date().toLocaleTimeString('vi-VN');
+
+      // Indicators
+      const rsiEl = document.getElementById('indRsi');
+      rsiEl.textContent = sig.rsi.toFixed(1);
+      rsiEl.className = `text-base font-bold font-mono tabular-nums mt-0.5 ${sig.rsi < 35 ? 'text-bull' : sig.rsi > 65 ? 'text-bear' : 'text-white'}`;
+      document.getElementById('indRsiTag').textContent = sig.rsi < 35 ? 'Quá bán' : sig.rsi > 65 ? 'Quá mua' : 'Trung tính';
+
+      document.getElementById('indEma').textContent = `${fmtPrice(sig.ema9)} / ${fmtPrice(sig.ema21)}`;
+      document.getElementById('indEmaTag').textContent = sig.ema9 > sig.ema21 ? 'Xu hướng tăng' : 'Xu hướng giảm';
+
+      const macdEl = document.getElementById('indMacd');
+      macdEl.textContent = sig.macd.hist.toFixed(sig.entry > 100 ? 2 : 5);
+      macdEl.className = `text-base font-bold font-mono tabular-nums mt-0.5 ${sig.macd.hist >= 0 ? 'text-bull' : 'text-bear'}`;
+      document.getElementById('indMacdTag').textContent = sig.macd.hist >= 0 ? 'Lực mua tăng' : 'Lực bán tăng';
+
+      const atrPct = (sig.atr / (lastPrice || 1)) * 100;
+      document.getElementById('indAtrPct').textContent = atrPct.toFixed(2) + '%';
+
+      // Signal Card
+      const lbl = document.getElementById('signalLabel');
+      const bar = document.getElementById('confidenceBar');
+      const card = document.getElementById('signalCard');
+
+      if (sig.type === 'LONG') {
+        lbl.textContent = 'MUA / LONG';
+        lbl.className = 'text-3xl font-extrabold tracking-tight mt-1 text-bull';
+        bar.className = 'h-full bg-bull transition-all duration-500';
+        card.className = 'bg-card border border-bull/40 rounded-2xl p-4 sm:p-5 flex-1 flex flex-col';
+      } else if (sig.type === 'SHORT') {
+        lbl.textContent = 'BÁN / SHORT';
+        lbl.className = 'text-3xl font-extrabold tracking-tight mt-1 text-bear';
+        bar.className = 'h-full bg-bear transition-all duration-500';
+        card.className = 'bg-card border border-bear/40 rounded-2xl p-4 sm:p-5 flex-1 flex flex-col';
+      } else {
+        lbl.textContent = 'CHỜ / TRUNG LẬP';
+        lbl.className = 'text-3xl font-extrabold tracking-tight mt-1 text-warn';
+        bar.className = 'h-full bg-warn transition-all duration-500';
+        card.className = 'bg-card border border-borderSubtle rounded-2xl p-4 sm:p-5 flex-1 flex flex-col';
+      }
+
+      document.getElementById('signalConfidence').textContent = `${sig.confidence}%`;
+      bar.style.width = `${sig.confidence}%`;
+
+      document.getElementById('sigEntry').textContent = `${fmtPrice(sig.entryLow)} — ${fmtPrice(sig.entryHigh)}`;
+      document.getElementById('sigSl').textContent = fmtPrice(sig.sl);
+      const slPct = Math.abs((sig.sl - sig.entry) / sig.entry) * 100;
+      document.getElementById('sigSlPct').textContent = `-${slPct.toFixed(2)}%`;
+
+      document.getElementById('sigTp1').textContent = fmtPrice(sig.tp1);
+      const tp1Pct = Math.abs((sig.tp1 - sig.entry) / sig.entry) * 100;
+      document.getElementById('sigTp1Pct').textContent = `+${tp1Pct.toFixed(2)}%`;
+
+      document.getElementById('sigTp2').textContent = fmtPrice(sig.tp2);
+      const tp2Pct = Math.abs((sig.tp2 - sig.entry) / sig.entry) * 100;
+      document.getElementById('sigTp2Pct').textContent = `+${tp2Pct.toFixed(2)}%`;
+
+      document.getElementById('sigRR').textContent = `1 : ${sig.rr.toFixed(2)}`;
+
+      const rList = document.getElementById('signalReasons');
+      rList.innerHTML = sig.reasons.map(r => `<li class="flex items-start gap-2"><span class="text-accent mt-0.5">•</span><span>${r}</span></li>`).join('');
+
+      updateCalculator();
+      drawChart();
+    }
+
+    function updateCalculator() {
+      const md = state.marketData[state.activeSymbol];
+      if (!md) return;
+      const sig = md.signal;
+      const balance = Math.max(1, parseFloat(document.getElementById('calcBalance').value) || 1000);
+      const riskPct = Math.max(0.1, parseFloat(document.getElementById('calcRiskPct').value) || 2);
+      const lev = Math.max(1, parseInt(document.getElementById('calcLeverage').value, 10) || 10);
+
+      document.getElementById('calcLevLabel').textContent = `${lev}x`;
+
+      const riskUsd = balance * (riskPct / 100);
+      const slDistPct = Math.max(0.001, Math.abs((sig.entry - sig.sl) / sig.entry));
+      const posSize = riskUsd / slDistPct;
+      const margin = posSize / lev;
+
+      const tp1DistPct = Math.abs((sig.tp1 - sig.entry) / sig.entry);
+      const tp2DistPct = Math.abs((sig.tp2 - sig.entry) / sig.entry);
+
+      document.getElementById('resPosSize').textContent = `$${posSize.toLocaleString('en-US', { maximumFractionDigits: 1 })}`;
+      document.getElementById('resMargin').textContent = `$${margin.toLocaleString('en-US', { maximumFractionDigits: 1 })}`;
+      document.getElementById('resLoss').textContent = `-$${riskUsd.toFixed(2)}`;
+      document.getElementById('resProfit').textContent = `+$${(posSize * tp1DistPct).toFixed(1)} / +$${(posSize * tp2DistPct).toFixed(1)}`;
+    }
+
+    function renderScanner() {
+      const tbody = document.getElementById('scannerBody');
+      tbody.innerHTML = '';
+      state.coins.forEach(c => {
+        const md = state.marketData[c.symbol];
+        if (!md) return;
+        const sig = md.signal;
+        const isPos = md.change24h >= 0;
+        const isActive = c.symbol === state.activeSymbol;
+        const badgeCls = sig.type === 'LONG'
+          ? 'bg-bull/15 text-bull border-bull/30'
+          : sig.type === 'SHORT'
+          ? 'bg-bear/15 text-bear border-bear/30'
+          : 'bg-warn/15 text-warn border-warn/30';
+        const label = sig.type === 'LONG' ? 'LONG' : sig.type === 'SHORT' ? 'SHORT' : 'CHỜ';
+
+        const tr = document.createElement('tr');
+        tr.className = `cursor-pointer transition hover:bg-cardHover ${isActive ? 'bg-accent/10' : ''}`;
+        tr.onclick = () => selectSymbol(c.symbol);
+        tr.innerHTML = `
+          <td class="py-2.5 px-3 font-bold text-white">${c.symbol}</td>
+          <td class="py-2.5 px-3 text-right text-slate-200 tabular-nums">${fmtPrice(md.price)}</td>
+          <td class="py-2.5 px-3 text-right tabular-nums ${isPos ? 'text-bull' : 'text-bear'}">${isPos ? '+' : ''}${md.change24h.toFixed(2)}%</td>
+          <td class="py-2.5 px-3 text-center tabular-nums ${sig.rsi < 35 ? 'text-bull' : sig.rsi > 65 ? 'text-bear' : 'text-slate-300'}">${sig.rsi.toFixed(1)}</td>
+          <td class="py-2.5 px-3 text-center"><span class="px-2 py-0.5 rounded-md border text-[11px] font-bold ${badgeCls}">${label}</span></td>
+          <td class="py-2.5 px-3 text-right text-slate-300 tabular-nums">${fmtPrice(sig.entry)}</td>
+          <td class="py-2.5 px-3 text-right text-white font-semibold tabular-nums">${sig.confidence}%</td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    // =========================================================================
+    // SỰ KIỆN TƯƠNG TÁC
+    // =========================================================================
+    async function selectSymbol(symbol) {
+      symbol = symbol.toUpperCase().trim();
+      if (!symbol.endsWith('USDT')) symbol += 'USDT';
+      if (!state.coins.some(c => c.symbol === symbol)) {
+        state.coins.unshift({ symbol, basePrice: 1, vol: 0.008 });
+      }
+      state.activeSymbol = symbol;
+      state.lastPrice = null;
+      renderCoinPills();
+      await loadSymbolData(symbol, state.timeframe);
+      renderActiveView();
+      renderScanner();
+      connectWebSocket(symbol, state.timeframe);
+    }
+
+    function bindEvents() {
+      // Timeframe buttons
+      document.querySelectorAll('.tf-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          state.timeframe = btn.dataset.tf;
+          renderTfButtons();
+          await Promise.all(state.coins.map(c => loadSymbolData(c.symbol, state.timeframe)));
+          renderActiveView();
+          renderScanner();
+          connectWebSocket(state.activeSymbol, state.timeframe);
+          showToast(`Đã chuyển khung nến sang ${state.timeframe}`, 'success');
+        });
+      });
+
+      // Refresh
+      document.getElementById('refreshBtn').addEventListener('click', async () => {
+        await loadSymbolData(state.activeSymbol, state.timeframe);
+        renderActiveView();
+        renderScanner();
+        showToast('Đã cập nhật dữ liệu mới nhất!', 'success');
+      });
+
+      // Search coin
+      document.getElementById('searchForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = document.getElementById('symbolInput').value.trim().toUpperCase();
+        if (!val) return;
+        selectSymbol(val);
+        document.getElementById('symbolInput').value = '';
+        showToast(`Đang phân tích ${val.endsWith('USDT') ? val : val + 'USDT'}`, 'info');
+      });
+
+      // Calculator inputs
+      ['calcBalance', 'calcRiskPct', 'calcLeverage'].forEach(id => {
+        document.getElementById(id).addEventListener('input', updateCalculator);
+      });
+
+      // Canvas hover tooltip
+      const canvas = document.getElementById('candleChart');
+      const tooltip = document.getElementById('chartTooltip');
+      canvas.addEventListener('mousemove', (e) => {
+        const md = state.marketData[state.activeSymbol];
+        if (!md) return;
+        const candles = md.candles.slice(-55);
+        const rect = canvas.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const padLeft = 10, padRight = 86;
+        const plotW = rect.width - padLeft - padRight;
+        const idx = Math.floor(((x - padLeft) / plotW) * candles.length);
+        if (idx >= 0 && idx < candles.length) {
+          state.hoverIndex = idx;
+          const c = candles[idx];
+          const timeStr = new Date(c.time).toLocaleString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+          tooltip.innerHTML = `
+            <div class="text-slate-400">${timeStr}</div>
+            <div>O: <span class="text-white">${fmtPrice(c.open)}</span> | H: <span class="text-bull">${fmtPrice(c.high)}</span></div>
+            <div>L: <span class="text-bear">${fmtPrice(c.low)}</span> | C: <span class="${c.close >= c.open ? 'text-bull' : 'text-bear'}">${fmtPrice(c.close)}</span></div>
+          `;
+          tooltip.classList.remove('hidden');
+          drawChart();
+        } else {
+          state.hoverIndex = -1;
+          tooltip.classList.add('hidden');
+        }
+      });
+      canvas.addEventListener('mouseleave', () => {
+        state.hoverIndex = -1;
+        tooltip.classList.add('hidden');
+        drawChart();
+      });
+
+      window.addEventListener('resize', drawChart);
+    }
+
+    // =========================================================================
+    // KHỞI ĐỘNG ỨNG DỤNG
+    // =========================================================================
+    async function init() {
+      renderCoinPills();
+      renderTfButtons();
+      bindEvents();
+
+      // Tải dữ liệu cho tất cả các coin mặc định song song
+      await Promise.all(state.coins.map(c => loadSymbolData(c.symbol, state.timeframe)));
+      renderActiveView();
+      renderScanner();
+      connectWebSocket(state.activeSymbol, state.timeframe);
+    }
+
+    window.onload = init;
+  </script>
+</body>
+</html>
